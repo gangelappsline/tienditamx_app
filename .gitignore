@@ -46,3 +46,6 @@ app.*.map.json
 
 # Datos locales de la app (correo recordado en pruebas)
 .tienditamx/
+
+# Variables de entorno locales
+.env

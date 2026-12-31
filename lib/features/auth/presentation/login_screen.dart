@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/api/api_client.dart';
+import '../../../core/config/api_config.dart';
 import '../../../core/storage/session_storage.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../../pos/presentation/pos_home_screen.dart';
+import '../data/auth_api_service.dart';
 import '../domain/auth_service.dart';
 import 'widgets/login_form.dart';
 import 'widgets/showcase_carousel.dart';
@@ -17,13 +20,11 @@ import 'widgets/showcase_carousel.dart';
 ///   puede hacer con tienditaMX.
 /// - Derecha: logo superior + formulario de correo y contraseña.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({
-    super.key,
-    this.authService = const LocalDemoAuthService(),
-    this.sessionStorage,
-  });
+  const LoginScreen({super.key, this.authService, this.sessionStorage});
 
-  final AuthService authService;
+  /// Servicio de autenticación. Si es null se usa [ApiAuthService]
+  /// contra `<API_URL>/auth/login` (ver `ApiConfig`).
+  final AuthService? authService;
   final SessionStorage? sessionStorage;
 
   @override
@@ -33,6 +34,17 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   late final SessionStorage _storage =
       widget.sessionStorage ?? SessionStorage();
+
+  /// Por defecto: API real (`POST <API_URL>/auth/login`) con el token
+  /// guardado como proveedor del encabezado Authorization.
+  late final AuthService _authService =
+      widget.authService ??
+      ApiAuthService(
+        client: ApiClient(
+          baseUrl: ApiConfig.apiUrl,
+          tokenProvider: _storage.readToken,
+        ),
+      );
 
   String? _rememberedEmail;
 
@@ -49,7 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
     String password,
     bool remember,
   ) async {
-    final user = await widget.authService.signIn(
+    final user = await _authService.signIn(
       email: email,
       password: password,
     );
@@ -58,6 +70,21 @@ class _LoginScreenState extends State<LoginScreen> {
       _storage.saveRememberedEmail(email);
     } else {
       _storage.clearRememberedEmail();
+    }
+
+    // Respuesta 200: persiste el bearer token y los datos del
+    // usuario en este equipo para las siguientes peticiones.
+    final token = user.token;
+    if (token != null && token.isNotEmpty) {
+      _storage.saveSession(
+        token: token,
+        user: <String, dynamic>{
+          if (user.id != null) 'id': user.id,
+          'name': user.name,
+          'email': user.email,
+          'role': user.role,
+        },
+      );
     }
 
     if (!mounted) return;
