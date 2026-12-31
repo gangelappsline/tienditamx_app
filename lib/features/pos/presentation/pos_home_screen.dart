@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/storage/session_storage.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../../auth/domain/auth_service.dart';
@@ -25,6 +26,9 @@ class PosHomeScreen extends StatelessWidget {
   }
 
   void _signOut(BuildContext context) {
+    // Borra el token y los datos del usuario guardados (el correo
+    // recordado se conserva para precargar el formulario).
+    SessionStorage().clearSession();
     // El login se reemplazó al entrar, así que se construye uno nuevo
     // y se limpia todo el historial de navegación.
     Navigator.of(context).pushAndRemoveUntil(

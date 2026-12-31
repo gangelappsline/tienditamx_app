@@ -4,13 +4,22 @@ class AuthUser {
     required this.name,
     required this.email,
     required this.role,
+    this.id,
+    this.token,
   });
+
+  /// Id del usuario en el servidor (cuando viene de la API).
+  final String? id;
 
   final String name;
   final String email;
 
   /// Rol en el negocio: 'Administrador', 'Cajero', etc.
   final String role;
+
+  /// Bearer token devuelto por la API al iniciar sesión.
+  /// La pantalla de login lo persiste en el almacenamiento local.
+  final String? token;
 
   /// Iniciales para el avatar (máximo 2 letras).
   String get initials {

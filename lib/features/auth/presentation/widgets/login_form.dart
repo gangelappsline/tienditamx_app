@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/api/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/auth_service.dart';
 
@@ -97,6 +98,13 @@ class _LoginFormState extends State<LoginForm> {
       if (!mounted) return;
       setState(() {
         _errorTitle = e.title;
+        _errorMessage = e.message;
+      });
+    } on ApiException catch (e) {
+      // Errores de la API ya redactados (sin conexión, 422, 404, 5xx…).
+      if (!mounted) return;
+      setState(() {
+        _errorTitle = 'No pudimos iniciar sesión';
         _errorMessage = e.message;
       });
     } catch (_) {

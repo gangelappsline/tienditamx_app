@@ -1,8 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:tienditamx_app/core/storage/session_storage.dart';
 import 'package:tienditamx_app/features/auth/domain/auth_service.dart';
 import 'package:tienditamx_app/main.dart';
+
+/// Servicio falso con la misma espera que el real, para no pegarle
+/// a la red durante la prueba del widget.
+class _FakeAuthService implements AuthService {
+  const _FakeAuthService();
+
+  @override
+  Future<AuthUser> signIn({
+    required String email,
+    required String password,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    return const AuthUser(
+      name: 'Administración',
+      email: 'admin@tienditamx.mx',
+      role: 'Administrador',
+      token: 'token-de-prueba',
+    );
+  }
+}
 
 void main() {
   group('Pantalla de login (split screen)', () {
@@ -13,7 +34,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(const TienditaApp());
+      await tester.pumpWidget(
+        const TienditaApp(authService: _FakeAuthService()),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
@@ -44,7 +67,8 @@ void main() {
         findsOneWidget,
       );
 
-      // Credenciales demo correctas: entra al punto de venta.
+      // Credenciales correctas: entra al punto de venta y guarda
+      // el token + la información del usuario en este equipo.
       await tester.enterText(
         find.byType(TextFormField).first,
         'admin@tienditamx.mx',
@@ -59,6 +83,12 @@ void main() {
 
       expect(find.textContaining('Hola, Administración'), findsOneWidget);
       expect(find.text('Punto de venta'), findsOneWidget);
+
+      final storage = SessionStorage();
+      expect(storage.readToken(), 'token-de-prueba');
+      expect(storage.readSessionUser()?['email'], 'admin@tienditamx.mx');
+      storage.clearSession();
+      expect(storage.readToken(), isNull);
 
       // Desmonta para cancelar el temporizador del carrusel.
       await tester.pumpWidget(const SizedBox.shrink());
