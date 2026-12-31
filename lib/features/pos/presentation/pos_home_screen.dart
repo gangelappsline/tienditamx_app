@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../../auth/domain/auth_service.dart';
 import '../../auth/presentation/login_screen.dart';
+import 'pos_screen.dart';
 
 /// Pantalla inicial del punto de venta tras iniciar sesión.
 ///
@@ -15,6 +16,12 @@ class PosHomeScreen extends StatelessWidget {
   const PosHomeScreen({super.key, required this.user});
 
   final AuthUser user;
+
+  void _openPos(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PosScreen()),
+    );
+  }
 
   void _comingSoon(BuildContext context, String module) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -39,30 +46,35 @@ class PosHomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final modules = <({IconData icon, String title, String subtitle, Color color})>[
+    final modules =
+        <({IconData icon, String title, String subtitle, Color color, VoidCallback action})>[
       (
         icon: Icons.point_of_sale,
         title: 'Punto de venta',
-        subtitle: 'Cobra, escanea productos e imprime tickets',
+        subtitle: 'Categorías, productos y canasta de compra',
         color: BrandColors.navyPrimary,
+        action: () => _openPos(context),
       ),
       (
         icon: Icons.inventory_2,
         title: 'Inventario',
         subtitle: 'Existencias, precios y alertas de stock',
         color: BrandColors.pink,
+        action: () => _comingSoon(context, 'Inventario'),
       ),
       (
         icon: Icons.bar_chart,
         title: 'Reportes',
         subtitle: 'Corte de caja, ventas y ganancias del día',
         color: BrandColors.orange,
+        action: () => _comingSoon(context, 'Reportes'),
       ),
       (
         icon: Icons.settings,
         title: 'Configuración',
         subtitle: 'Logo, impresora, impuestos y empleados',
         color: BrandColors.navy,
+        action: () => _comingSoon(context, 'Configuración'),
       ),
     ];
 
@@ -173,7 +185,7 @@ class PosHomeScreen extends StatelessWidget {
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(20),
-                  onTap: () => _comingSoon(context, module.title),
+                  onTap: module.action,
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Column(

@@ -89,6 +89,33 @@ Al iniciar sesión se entra a la pantalla principal del punto de venta,
 con los accesos a Ventas, Inventario, Reportes y Configuración
 (módulos en construcción en las siguientes fases).
 
+## Punto de venta (categorías, productos y canasta)
+
+Desde el menú principal, la tarjeta **Punto de venta** abre la pantalla
+de venta, pensada para monitor completo:
+
+- **Barra de filtro:** campo de búsqueda. Al teclear espera **2 segundos**
+  de inactividad (debounce) y pide `GET /products?query=<search>`; Enter
+  busca de inmediato y la ✕ limpia. Debajo, el **listado de categorías**
+  (`GET /categories`) como chips: *Todos* y cada categoría.
+- **Productos:** grid de tarjetas con foto (URL absoluta o relativa a
+  `API_URL`), nombre, categoría, precio, stock y etiqueta ×N si ya está
+  en la canasta. Al elegir categoría se cargan con
+  `GET /products?category=<category_id>`; con *Todos*, `GET /products`.
+  Incluye estados de carga, vacío, sin resultados y error con reintento.
+- **Canasta:** panel lateral con los renglones agregados (+/− respetando
+  el stock conocido), subtotal, IVA (16 %) y total, vaciar canasta y
+  botón **Cobrar**.
+
+> El registro de **órdenes** quedó pendiente a propósito: el botón
+> *Cobrar* solo avisa que el módulo de ventas se conectará después.
+> Por ahora la canasta es local; categorías y productos sí vienen de
+> la API (con el Bearer token guardado al iniciar sesión).
+
+El parseo es tolerante a variantes de la API (lista directa o envuelta
+en `products`/`data`/`items`; `name`/`nombre`, `price`/`precio`,
+`category_id`, `stock`, `image_url`, números como texto, etc.).
+
 ## Requisitos
 
 - Windows 10/11
@@ -119,6 +146,7 @@ lib/
     theme/app_theme.dart        # Colores de marca (azul, rosa MX, naranja)
     window/tiendita_window.dart # Pantalla completa obligatoria
     storage/session_storage.dart# Token, usuario y correo recordado (local)
+    utils/format.dart           # Formato de moneda $1,234.50
     widgets/brand_widgets.dart  # Logo, ícono y toldo de marca
   features/
     auth/
@@ -126,15 +154,19 @@ lib/
       data/auth_api_service.dart# POST /auth/login contra la API
       presentation/             # Login split screen, carrusel y formulario
     pos/
-      presentation/             # Pantalla principal tras el login (shell)
+      domain/                   # Catálogo (categorías/productos) y canasta
+      data/catalog_api_service.dart # /categories y /products (+query)
+      presentation/             # Menú principal + pantalla del POS
 scripts/api_request.dart        # Script de pruebas contra la API (API_URL)
 assets/images/                  # Logo oficial + fotos del carrusel
 ```
 
 ## Siguientes pasos sugeridos
 
-1. Base de datos local (SQLite/Drift): productos, ventas, corte de caja.
-2. Pantalla de configuración automática (logo, impuestos, impresora de
+1. **Órdenes**: conectar el botón *Cobrar* con el endpoint de ventas
+   (`POST /orders` con el contenido de la canasta).
+2. Base de datos local (SQLite/Drift): productos, ventas, corte de caja.
+3. Pantalla de configuración automática (logo, impuestos, impresora de
    tickets, cajón de dinero, empleados) para completar lo
    "autoconfigurable".
-3. Módulo de venta con lector de código de barras.
+4. Escaneo con lector de código de barras en la barra de filtro.
