@@ -17,9 +17,7 @@ import '../domain/auth_service.dart';
 class ApiAuthService implements AuthService {
   const ApiAuthService({required ApiClient client}) : _client = client;
 
-  factory ApiAuthService.fromEnvironment({
-    String? Function()? tokenProvider,
-  }) {
+  factory ApiAuthService.fromEnvironment({String? Function()? tokenProvider}) {
     return ApiAuthService(
       client: ApiClient(
         baseUrl: ApiConfig.apiUrl,
@@ -73,16 +71,18 @@ class ApiAuthService implements AuthService {
     }
 
     final nested = json['user'] ?? json['usuario'] ?? json['data'];
-    final user = nested is Map
-        ? Map<String, dynamic>.from(nested)
-        : json;
+    final user = nested is Map ? Map<String, dynamic>.from(nested) : json;
 
     final email =
         _pick(user, const ['email', 'correo'])?.toString() ?? fallbackEmail;
 
     final name =
-        _pick(user, const ['name', 'nombre', 'full_name', 'username'])
-            ?.toString() ??
+        _pick(user, const [
+          'name',
+          'nombre',
+          'full_name',
+          'username',
+        ])?.toString() ??
         email.split('@').first;
 
     final role =
@@ -90,13 +90,7 @@ class ApiAuthService implements AuthService {
 
     final id = _pick(user, const ['id', 'uuid', 'user_id'])?.toString();
 
-    return AuthUser(
-      id: id,
-      name: name,
-      email: email,
-      role: role,
-      token: token,
-    );
+    return AuthUser(id: id, name: name, email: email, role: role, token: token);
   }
 
   ApiException _mapError(ApiResponse response) {
@@ -104,9 +98,10 @@ class ApiAuthService implements AuthService {
     final code = response.statusCode;
 
     if (code == 401 || code == 403) {
-      return InvalidCredentialsException(
-        detail ?? 'El correo o la contraseña no coinciden con ninguna '
-            'cuenta. Verifica tus datos e inténtalo de nuevo.',
+      return ApiException(
+        detail ??
+            'El correo o la contraseña no coinciden con ninguna '
+                'cuenta. Verifica tus datos e inténtalo de nuevo.',
       );
     }
     if (code == 422) {
