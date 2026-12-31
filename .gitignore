@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Datos locales de la app (correo recordado en pruebas)
+.tienditamx/
