@@ -122,14 +122,54 @@ de venta, pensada para monitor completo:
   `is_by_piece` en `1`/`true`), el producto se vende por pieza como
   siempre.
 
-> El registro de **órdenes** quedó pendiente a propósito: el botón
-> *Cobrar* solo avisa que el módulo de ventas se conectará después.
-> Por ahora la canasta es local; categorías y productos sí vienen de
-> la API (con el Bearer token guardado al iniciar sesión).
-
 El parseo es tolerante a variantes de la API (lista directa o envuelta
 en `products`/`data`/`items`; `name`/`nombre`, `price`/`precio`,
 `category_id`, `stock`, `image_url`, números como texto, etc.).
+
+## Registro de órdenes y clientes
+
+Al tocar **Cobrar** se abre el diálogo de registro de la venta:
+
+- **Cliente opcional:** el cajero puede teclear el teléfono y pulsar
+  *Buscar* (o Enter). Se consulta `GET /customers/search?phone=...`
+  (la búsqueda ignora espacios y guiones, así que `55 1234 5678` y
+  `5512345678` son el mismo cliente). Si existe, se muestran su
+  nombre, teléfono, id y saldo de beneficios
+  (`GET /customers/{id}/benefits`) y la orden queda relacionada a su
+  id por medio de `customer_phone` / `customer_name`.
+  Si el teléfono no está registrado, se ofrece crearlo con
+  `POST /customers` (`name` y `phone` obligatorios; un teléfono
+  duplicado responde 409 y se recupera el perfil existente).
+- **Sin cliente:** pulsando *Omitir teléfono / Sin cliente* (o
+  dejando el campo vacío) la orden se envía sin `customer_phone` ni
+  `customer_name`, tal como permite la API.
+- **Método de pago:** `efectivo`, `tarjeta` o `transferencia`.
+- **Confirmación:** `POST /orders` envía `payment_method`,
+  `products` (`product_id` y `quantity`) y, si aplica, los datos del
+  cliente. En los productos a granel la cantidad se envía en la
+  unidad del precio (kg o L; p. ej. 500 g → `0.5`). Tras el éxito se
+  muestra el folio, total y cashback generado, se vacía la canasta y
+  se recarga el catálogo para reflejar el stock.
+
+## Órdenes y reportes (administrador)
+
+Desde el menú principal (**Órdenes y reportes**) o el ícono de
+recibo del punto de venta se consulta el historial de ventas:
+
+- Listado paginado de `GET /orders` con resumen de órdenes cargadas,
+  total de ventas y ventas sin cliente.
+- **Filtros por fecha** (*Desde* / *Hasta*, con atajos *Hoy*,
+  *Últimos 7 días*, *Este mes*, *Todos*) enviados como `from` y `to`
+  (`YYYY-MM-DD`), más filtro por método de pago y *Solo sin cliente*
+  (`without_customer=1`).
+- **Detalle** (`GET /orders/{id}`) con cliente, productos, totales y
+  cashback, y opción de **eliminar** la orden (`DELETE /orders/{id}`).
+- **Exportar a PDF:** genera un reporte con los filtros aplicados, el
+  listado y los totales y lo guarda en
+  `<Documentos>/tienditaMX/ordenes_YYYY-MM-DD_HHMMSS.pdf` (con botón
+  para abrir la carpeta en Windows). El PDF se construye en Dart puro
+  (PDF 1.4, Helvetica con WinAnsiEncoding para acentos), sin paquetes
+  ni conexión a internet, coherente con el espíritu autosustentable.
 
 ## Requisitos
 
@@ -158,6 +198,7 @@ lib/
   core/
     config/api_config.dart      # API_URL desde --dart-define
     api/api_client.dart         # Cliente HTTP (Bearer, errores, timeout)
+    api/api_errors.dart         # Traducción de errores de la API
     theme/app_theme.dart        # Colores de marca (azul, rosa MX, naranja)
     window/tiendita_window.dart # Pantalla completa obligatoria
     storage/session_storage.dart# Token, usuario y correo recordado (local)
@@ -172,16 +213,19 @@ lib/
       domain/                   # Catálogo (categorías/productos) y canasta
       data/catalog_api_service.dart # /categories y /products (+query)
       presentation/             # Menú principal + pantalla del POS
+    orders/
+      domain/                   # Clientes, beneficios, órdenes y filtros
+      data/                     # /customers, /orders y exportación PDF
+      presentation/             # Cobro, comprobante, historial y detalle
 scripts/api_request.dart        # Script de pruebas contra la API (API_URL)
 assets/images/                  # Logo oficial + fotos del carrusel
 ```
 
 ## Siguientes pasos sugeridos
 
-1. **Órdenes**: conectar el botón *Cobrar* con el endpoint de ventas
-   (`POST /orders` con el contenido de la canasta).
-2. Base de datos local (SQLite/Drift): productos, ventas, corte de caja.
-3. Pantalla de configuración automática (logo, impuestos, impresora de
+1. Base de datos local (SQLite/Drift): caché de catálogo, ventas y
+   corte de caja para operar sin conexión.
+2. Pantalla de configuración automática (logo, impuestos, impresora de
    tickets, cajón de dinero, empleados) para completar lo
    "autoconfigurable".
-4. Escaneo con lector de código de barras en la barra de filtro.
+3. Escaneo con lector de código de barras en la barra de filtro.
