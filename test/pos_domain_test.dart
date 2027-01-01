@@ -335,4 +335,30 @@ void main() {
       expect(category.name, 'Bebidas');
     });
   });
+
+  group('Canasta → cuerpo de POST /orders', () {
+    test('envía piezas como enteros y a granel en kg o L', () {
+      const coke = PosProduct(id: '10', name: 'Coca-Cola', price: 18.5);
+      const cheese = PosProduct(
+        id: '13',
+        name: 'Queso panela',
+        price: 180,
+        isByPiece: false,
+      );
+
+      final cart = ShoppingCart()
+        ..add(coke)
+        ..add(coke)
+        ..addMeasured(
+          cheese,
+          baseAmount: 500,
+          family: MeasureFamily.weight,
+        );
+
+      expect(cart.toOrderProducts(), [
+        {'product_id': 10, 'quantity': 2},
+        {'product_id': 13, 'quantity': 0.5},
+      ]);
+    });
+  });
 }

@@ -6,7 +6,11 @@ import '../../../core/api/api_client.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/storage/session_storage.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/format.dart';
+import '../../orders/data/customers_api_service.dart';
+import '../../orders/data/orders_api_service.dart';
+import '../../orders/presentation/checkout_dialog.dart';
+import '../../orders/presentation/order_success_dialog.dart';
+import '../../orders/presentation/orders_screen.dart';
 import '../data/catalog_api_service.dart';
 import '../domain/catalog_models.dart';
 import '../domain/measure.dart';
@@ -21,17 +25,25 @@ import 'widgets/product_card.dart';
 ///   inactividad (debounce) y pide `GET /products?query=<search>`.
 /// - Listado de categorías (`GET /categories`); al elegir una se
 ///   cargan sus productos (`GET /products?category=<id>`).
-/// - Grid de productos y canasta lateral 100% local. Los productos
-///   a granel (`is_by_piece = 0/false`) abren un diálogo para
-///   capturar gramos/kilogramos o mililitros/litros al tocarlos.
-///
-/// El registro de órdenes (venta) queda pendiente para la siguiente
-/// fase: el botón "Cobrar" solo avisa por ahora.
+/// - Grid de productos y canasta lateral. Los productos a granel
+///   (`is_by_piece = 0/false`) abren un diálogo para capturar
+///   gramos/kilogramos o mililitros/litros al tocarlos.
+/// - El botón **Cobrar** abre el registro de la orden: teléfono
+///   opcional del cliente (con búsqueda/registro) y método de pago.
 class PosScreen extends StatefulWidget {
-  const PosScreen({super.key, this.catalogService});
+  const PosScreen({
+    super.key,
+    this.catalogService,
+    this.ordersService,
+    this.customersService,
+  });
 
   /// Si es null se crea uno contra la API real (`API_URL`).
   final CatalogApiService? catalogService;
+
+  /// Servicios de órdenes y clientes inyectables (pruebas).
+  final OrdersApiService? ordersService;
+  final CustomersApiService? customersService;
 
   @override
   State<PosScreen> createState() => _PosScreenState();
@@ -40,14 +52,22 @@ class PosScreen extends StatefulWidget {
 class _PosScreenState extends State<PosScreen> {
   late final SessionStorage _storage = SessionStorage();
 
+  late final ApiClient _apiClient = ApiClient(
+    baseUrl: ApiConfig.apiUrl,
+    tokenProvider: _storage.readToken,
+  );
+
   late final CatalogApiService _service =
-      widget.catalogService ??
-      CatalogApiService(
-        client: ApiClient(
-          baseUrl: ApiConfig.apiUrl,
-          tokenProvider: _storage.readToken,
-        ),
-      );
+      widget.catalogService ?? CatalogApiService(client: _apiClient);
+
+  late final OrdersApiService _ordersService =
+      widget.ordersService ?? OrdersApiService(client: _apiClient);
+
+  late final CustomersApiService _customersService =
+      widget.customersService ?? CustomersApiService(client: _apiClient);
+
+  /// Evita abrir dos veces el diálogo de cobro mientras se registra.
+  bool _checkingOut = false;
 
   final TextEditingController _searchController = TextEditingController();
   final ShoppingCart _cart = ShoppingCart();
@@ -280,38 +300,39 @@ class _PosScreenState extends State<PosScreen> {
     _showMessage('Canasta vaciada.');
   }
 
-  void _onCheckout() {
-    // TODO(órdenes): enviar la venta al endpoint de órdenes cuando
-    // exista. Por ahora la canasta es solo local.
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(
-          Icons.receipt_long_outlined,
-          color: BrandColors.navyPrimary,
-        ),
-        title: const Text('Órdenes próximamente'),
-        content: Text(
-          'Tu canasta lleva ${_cart.totalItems} artículo(s) por '
-          '${_formatTotal()}. El registro de la venta en la API '
-          'se conectará en la siguiente fase; por ahora categorías '
-          'y productos ya vienen del servidor.',
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            style: FilledButton.styleFrom(
-              backgroundColor: BrandColors.navyPrimary,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Entendido'),
-          ),
-        ],
+  /// Abre el flujo de cobro y, si la orden se registra con éxito,
+  /// muestra el comprobante, vacía la canasta y actualiza el catálogo
+  /// (para reflejar los cambios de stock).
+  Future<void> _onCheckout() async {
+    if (_cart.isEmpty || _checkingOut) return;
+    setState(() => _checkingOut = true);
+    CheckoutResult? result;
+    try {
+      result = await showCheckoutDialog(
+        context,
+        cart: _cart,
+        ordersService: _ordersService,
+        customersService: _customersService,
+      );
+    } finally {
+      if (mounted) setState(() => _checkingOut = false);
+    }
+
+    if (!mounted || result == null) return;
+    _cart.clear();
+    setState(() {});
+    await showOrderSuccessDialog(context, order: result.order);
+    if (!mounted) return;
+    _loadProducts();
+  }
+
+  void _openOrdersHistory() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrdersScreen(ordersService: _ordersService),
       ),
     );
   }
-
-  String _formatTotal() => formatMoney(_cart.total);
 
   /// Etiqueta para la tarjeta de un producto a granel ya en la
   /// canasta (p. ej. `500 g en canasta`); null si no aplica.
@@ -371,6 +392,11 @@ class _PosScreenState extends State<PosScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Órdenes y reportes',
+            icon: const Icon(Icons.receipt_long_outlined),
+            onPressed: _openOrdersHistory,
+          ),
           IconButton(
             tooltip: 'Actualizar catálogo',
             icon: const Icon(Icons.refresh),

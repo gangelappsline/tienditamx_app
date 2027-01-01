@@ -8,8 +8,8 @@ import '../../domain/shopping_cart.dart';
 /// Panel lateral de la canasta de compra: renglones con cantidades,
 /// totales (subtotal, IVA y total) y botón de cobro.
 ///
-/// El registro de la orden en la API está pendiente (siguiente fase),
-/// por eso [onCheckout] solo avisa por ahora.
+/// [onCheckout] abre el flujo de registro de la orden (teléfono
+/// opcional del cliente, método de pago y confirmación).
 class CartPanel extends StatelessWidget {
   const CartPanel({
     super.key,

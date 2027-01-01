@@ -1,25 +1,49 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/api/api_client.dart';
+import '../../../core/config/api_config.dart';
 import '../../../core/storage/session_storage.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../../auth/domain/auth_service.dart';
 import '../../auth/presentation/login_screen.dart';
+import '../../orders/data/orders_api_service.dart';
+import '../../orders/presentation/orders_screen.dart';
 import 'pos_screen.dart';
 
 /// Pantalla inicial del punto de venta tras iniciar sesión.
 ///
 /// Es la cáscara (shell) sobre la que se construirán los módulos:
-/// ventas, inventario, reportes y configuración. Por ahora muestra
-/// el acceso a cada módulo y permite cerrar sesión.
+/// ventas, inventario, reportes y configuración. Muestra el acceso
+/// a cada módulo y permite cerrar sesión.
 class PosHomeScreen extends StatelessWidget {
-  const PosHomeScreen({super.key, required this.user});
+  const PosHomeScreen({super.key, required this.user, this.ordersService});
 
   final AuthUser user;
+
+  /// Servicio de órdenes inyectable (pruebas).
+  final OrdersApiService? ordersService;
+
+  OrdersApiService _resolveOrdersService() =>
+      ordersService ??
+      OrdersApiService(
+        client: ApiClient(
+          baseUrl: ApiConfig.apiUrl,
+          tokenProvider: SessionStorage().readToken,
+        ),
+      );
 
   void _openPos(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const PosScreen()),
+    );
+  }
+
+  void _openOrders(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrdersScreen(ordersService: _resolveOrdersService()),
+      ),
     );
   }
 
@@ -64,10 +88,10 @@ class PosHomeScreen extends StatelessWidget {
       ),
       (
         icon: Icons.bar_chart,
-        title: 'Reportes',
-        subtitle: 'Corte de caja, ventas y ganancias del día',
+        title: 'Órdenes y reportes',
+        subtitle: 'Historial de ventas, filtros por fecha y exportación a PDF',
         color: BrandColors.orange,
-        action: () => _comingSoon(context, 'Reportes'),
+        action: () => _openOrders(context),
       ),
       (
         icon: Icons.settings,

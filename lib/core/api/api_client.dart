@@ -153,6 +153,30 @@ class ApiClient {
     return request('POST', path, body: body, auth: auth);
   }
 
+  Future<ApiResponse> put(
+    String path, {
+    Object? body,
+    bool auth = true,
+  }) {
+    return request('PUT', path, body: body, auth: auth);
+  }
+
+  Future<ApiResponse> patch(
+    String path, {
+    Object? body,
+    bool auth = true,
+  }) {
+    return request('PATCH', path, body: body, auth: auth);
+  }
+
+  Future<ApiResponse> delete(
+    String path, {
+    Object? body,
+    bool auth = true,
+  }) {
+    return request('DELETE', path, body: body, auth: auth);
+  }
+
   /// Transporte real con HttpClient (timeout de 15 segundos).
   static Future<({int statusCode, String body})> _defaultTransport(
     String method,

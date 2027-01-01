@@ -48,6 +48,18 @@ class CartItem {
       ? product.price * measuredBaseAmount! / 1000
       : product.price * quantity;
 
+  /// Cantidad que se envía a `POST /orders` en `products[].quantity`.
+  /// Por pieza es un entero; a granel se expresa en kilogramos o
+  /// litros (la unidad del precio), de modo que `price * quantity`
+  /// coincide con [lineTotal] (p. ej. 500 g → 0.5 kg).
+  num get orderQuantity => isMeasured
+      ? num.parse((measuredBaseAmount! / 1000).toStringAsFixed(4))
+      : quantity;
+
+  /// Id del producto en el formato que espera la API (numérico si
+  /// viene como número, texto en otro caso).
+  Object get orderProductId => int.tryParse(product.id) ?? product.id;
+
   CartItem copyWith({
     int? quantity,
     double? measuredBaseAmount,
@@ -62,8 +74,8 @@ class CartItem {
   }
 }
 
-/// Canasta de compra del punto de venta (estado 100% local por ahora:
-/// el registro de órdenes en la API llegará en la siguiente fase).
+/// Canasta de compra del punto de venta. El registro de la orden en
+/// la API se hace al cobrar (ver [toOrderProducts]).
 class ShoppingCart {
   ShoppingCart();
 
@@ -194,4 +206,16 @@ class ShoppingCart {
   /// Familia de la cantidad a granel de [productId], si está en la canasta.
   MeasureFamily? measureFamilyOf(String productId) =>
       itemOf(productId)?.measureFamily;
+
+  /// Renglones en el formato que espera `POST /orders`:
+  /// `{"product_id": 1, "quantity": 2}`. Los productos a granel se
+  /// envían en kilogramos o litros (ver [CartItem.orderQuantity]).
+  List<Map<String, Object>> toOrderProducts() => _items
+      .map(
+        (item) => <String, Object>{
+          'product_id': item.orderProductId,
+          'quantity': item.orderQuantity,
+        },
+      )
+      .toList();
 }
