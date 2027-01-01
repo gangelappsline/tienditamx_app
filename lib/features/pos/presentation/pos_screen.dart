@@ -9,8 +9,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../data/catalog_api_service.dart';
 import '../domain/catalog_models.dart';
+import '../domain/measure.dart';
 import '../domain/shopping_cart.dart';
 import 'widgets/cart_panel.dart';
+import 'widgets/measure_entry_dialog.dart';
 import 'widgets/product_card.dart';
 
 /// Pantalla del punto de venta.
@@ -19,7 +21,9 @@ import 'widgets/product_card.dart';
 ///   inactividad (debounce) y pide `GET /products?query=<search>`.
 /// - Listado de categorías (`GET /categories`); al elegir una se
 ///   cargan sus productos (`GET /products?category=<id>`).
-/// - Grid de productos y canasta lateral 100% local.
+/// - Grid de productos y canasta lateral 100% local. Los productos
+///   a granel (`is_by_piece = 0/false`) abren un diálogo para
+///   capturar gramos/kilogramos o mililitros/litros al tocarlos.
 ///
 /// El registro de órdenes (venta) queda pendiente para la siguiente
 /// fase: el botón "Cobrar" solo avisa por ahora.
@@ -206,12 +210,53 @@ class _PosScreenState extends State<PosScreen> {
     );
   }
 
-  void _addToCart(PosProduct product) {
+  Future<void> _addToCart(PosProduct product) async {
+    // Los productos a granel (`is_by_piece = 0`) no se agregan por
+    // pieza: primero se captura la cantidad total pesada/medida.
+    if (product.isMeasured) {
+      await _openMeasureDialog(product);
+      return;
+    }
     final added = _cart.add(product);
     setState(() {});
     if (!added) {
       _showMessage('No hay más stock de "${product.name}".');
     }
+  }
+
+  /// Abre el diálogo de gramos/kilogramos o mililitros/litros para
+  /// un producto a granel. Si ya está en la canasta, el diálogo se
+  /// precarga con su total actual y al guardar lo reemplaza.
+  Future<void> _openMeasureDialog(PosProduct product) async {
+    final existing = _cart.itemOf(product.id);
+    final selection = await showMeasureEntryDialog(
+      context,
+      product: product,
+      initialBaseAmount: existing?.measuredBaseAmount,
+      initialFamily: existing?.measureFamily,
+    );
+    if (!mounted || selection == null) return;
+
+    final saved = _cart.addMeasured(
+      product,
+      baseAmount: selection.baseAmount,
+      family: selection.family,
+    );
+    setState(() {});
+    if (!saved) {
+      _showMessage('Ingresa una cantidad válida para "${product.name}".');
+    }
+  }
+
+  void _editMeasured(String productId) {
+    final item = _cart.itemOf(productId);
+    if (item == null) return;
+    _openMeasureDialog(item.product);
+  }
+
+  void _removeItem(String productId) {
+    _cart.remove(productId);
+    setState(() {});
   }
 
   void _increment(String productId) {
@@ -268,6 +313,19 @@ class _PosScreenState extends State<PosScreen> {
 
   String _formatTotal() => formatMoney(_cart.total);
 
+  /// Etiqueta para la tarjeta de un producto a granel ya en la
+  /// canasta (p. ej. `500 g en canasta`); null si no aplica.
+  String? _measuredInCartLabel(PosProduct product) {
+    if (!product.isMeasured) return null;
+    final amount = _cart.measuredAmountOf(product.id);
+    if (amount == null) return null;
+    final family =
+        _cart.measureFamilyOf(product.id) ??
+        product.measureFamily ??
+        MeasureFamily.weight;
+    return '${formatMeasuredAmount(amount, family)} en canasta';
+  }
+
   String? _categoryNameFor(PosProduct product) {
     if (product.categoryId == null) return null;
     for (final category in _categories) {
@@ -286,6 +344,8 @@ class _PosScreenState extends State<PosScreen> {
       onDecrement: _decrement,
       onClear: _clearCart,
       onCheckout: _onCheckout,
+      onEditMeasured: _editMeasured,
+      onRemoveItem: _removeItem,
     );
 
     return Scaffold(
@@ -563,7 +623,10 @@ class _PosScreenState extends State<PosScreen> {
               product: product,
               categoryName: _categoryNameFor(product),
               imageBaseUrl: _service.baseUrl,
-              inCartQuantity: _cart.quantityOf(product.id),
+              inCartQuantity: product.isMeasured
+                  ? 0
+                  : _cart.quantityOf(product.id),
+              inCartLabel: _measuredInCartLabel(product),
               onTap: () => _addToCart(product),
             );
           },

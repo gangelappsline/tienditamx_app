@@ -3,9 +3,13 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/format.dart';
 import '../../domain/catalog_models.dart';
+import '../../domain/measure.dart';
 
 /// Tarjeta de un producto en el grid del punto de venta.
-/// Tocar la tarjeta (o el botón +) lo agrega a la canasta.
+/// Tocar la tarjeta (o el botón +) lo agrega a la canasta. En los
+/// productos a granel (`is_by_piece = 0`) lo que ocurre al tocar es
+/// abrir el diálogo de cantidad pesada/medida; eso lo decide quien
+/// construye la tarjeta con [onTap].
 class ProductCard extends StatelessWidget {
   const ProductCard({
     super.key,
@@ -14,6 +18,7 @@ class ProductCard extends StatelessWidget {
     this.categoryName,
     this.imageBaseUrl = '',
     this.inCartQuantity = 0,
+    this.inCartLabel,
   });
 
   final PosProduct product;
@@ -23,8 +28,13 @@ class ProductCard extends StatelessWidget {
   /// URL base de la API para resolver imágenes relativas.
   final String imageBaseUrl;
 
-  /// Cuántas unidades hay en la canasta (para la etiqueta ×N).
+  /// Cuántas piezas hay en la canasta (para la etiqueta ×N).
   final int inCartQuantity;
+
+  /// Etiqueta a mostrar si el producto ya está en la canasta y se
+  /// vende a granel (p. ej. `500 g en canasta`). Tiene prioridad
+  /// sobre [inCartQuantity].
+  final String? inCartLabel;
 
   String? get _resolvedImageUrl {
     final raw = product.imageUrl;
@@ -93,7 +103,48 @@ class ProductCard extends StatelessWidget {
                                 },
                               ),
                       ),
-                      if (inCartQuantity > 0)
+                      if (product.isMeasured)
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: BrandColors.navy,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.scale_outlined,
+                                    size: 12,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    product.measureFamily == null
+                                        ? 'A granel'
+                                        : product.measureFamily ==
+                                                MeasureFamily.volume
+                                        ? 'Por volumen'
+                                        : 'Por peso',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (inCartLabel != null || inCartQuantity > 0)
                         Positioned(
                           top: 8,
                           right: 8,
@@ -108,7 +159,8 @@ class ProductCard extends StatelessWidget {
                                 vertical: 4,
                               ),
                               child: Text(
-                                '×$inCartQuantity en canasta',
+                                inCartLabel ??
+                                    '×$inCartQuantity en canasta',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 11,
@@ -156,7 +208,12 @@ class ProductCard extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                formatMoney(product.price),
+                                product.measureFamily != null &&
+                                        product.isMeasured
+                                    ? '${formatMoney(product.price)} / '
+                                        '${product.measureFamily!.largeUnit
+                                                .shortLabel}'
+                                    : formatMoney(product.price),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -174,6 +231,8 @@ class ProductCard extends StatelessWidget {
                               child: IconButton(
                                 tooltip: outOfStock
                                     ? 'Agotado'
+                                    : product.isMeasured
+                                    ? 'Agregar a granel (peso o volumen)'
                                     : 'Agregar a la canasta',
                                 icon: const Icon(
                                   Icons.add,

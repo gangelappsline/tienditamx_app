@@ -105,7 +105,22 @@ de venta, pensada para monitor completo:
   Incluye estados de carga, vacío, sin resultados y error con reintento.
 - **Canasta:** panel lateral con los renglones agregados (+/− respetando
   el stock conocido), subtotal, IVA (16 %) y total, vaciar canasta y
-  botón **Cobrar**.
+  botón **Cobrar**. El nombre del producto se muestra completo en el
+  renglón (se parte en varias líneas si es largo).
+- **Productos a granel (peso o volumen):** si un producto viene con
+  `is_by_piece` en `0`/`false`, no se vende por pieza. Al tocarlo se
+  abre un diálogo para elegir la familia (**Peso**: gramos o
+  kilogramos; **Volumen**: mililitros o litros) e ingresar la cantidad
+  total pesada/medida (con cantidades rápidas, p. ej. 250 g, 0.5 kg).
+  El `price` de estos productos se interpreta por kilogramo o por
+  litro, así que 500 g de un producto de $180.00/kg cuestan $90.00.
+  En la canasta el renglón muestra la cantidad capturada (`500 g`,
+  `1.5 kg`, `750 ml`, …) con botones para editar ese total o quitar
+  el renglón. Si la API además reporta la unidad del producto
+  (`unit`/`unidad`/`medida`: `g`, `kg`, `ml`, `L`…), el diálogo abre
+  con esa familia/unidad preseleccionada. Sin el campo (o con
+  `is_by_piece` en `1`/`true`), el producto se vende por pieza como
+  siempre.
 
 > El registro de **órdenes** quedó pendiente a propósito: el botón
 > *Cobrar* solo avisa que el módulo de ventas se conectará después.
