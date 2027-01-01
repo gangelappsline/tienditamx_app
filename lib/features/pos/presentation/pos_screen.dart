@@ -368,7 +368,7 @@ class _PosScreenState extends State<PosScreen> {
                   color: BrandColors.navyPrimary,
                 ),
                 label: Text('Resultados para "$_activeQuery"'),
-                deleteIconTooltip: 'Limpiar búsqueda',
+                //deleteIconTooltip: 'Limpiar búsqueda',
                 onDeleted: _clearSearch,
               ),
             ),

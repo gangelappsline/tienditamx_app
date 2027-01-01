@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import '../../../core/api/api_client.dart';
 import '../domain/catalog_models.dart';
+import 'package:logger/logger.dart';
+import 'dart:developer' as developer;
+import 'package:flutter/foundation.dart';
 
 /// Servicio del catálogo del punto de venta contra la API:
 ///
@@ -12,9 +15,11 @@ import '../domain/catalog_models.dart';
 /// El debounce de 2 segundos al buscar lo maneja la pantalla
 /// (espera a que el usuario deje de teclear), no este servicio.
 class CatalogApiService {
-  const CatalogApiService({required ApiClient client}) : _client = client;
+  CatalogApiService({required ApiClient client}) : _client = client;
 
   final ApiClient _client;
+
+  var logger = Logger();
 
   /// URL base de la API (para resolver imágenes relativas).
   String get baseUrl => _client.baseUrl;
@@ -24,9 +29,9 @@ class CatalogApiService {
     final list = _extractList(response, const ['categories', 'data', 'items']);
     return list
         .whereType<Map>()
-        .map((item) => ProductCategory.fromJson(
-              Map<String, dynamic>.from(item),
-            ))
+        .map(
+          (item) => ProductCategory.fromJson(Map<String, dynamic>.from(item)),
+        )
         .toList();
   }
 
@@ -41,8 +46,9 @@ class CatalogApiService {
 
   /// Búsqueda libre por nombre (endpoint `/products?query=<search>`).
   Future<List<PosProduct>> searchProducts(String query) async {
-    final path =
-        '/products?query=${Uri.encodeQueryComponent(query.trim())}';
+    debugPrint('Searching products with query: $query');
+    logger.d('Buscando productos con query: $query');
+    final path = '/products?query=${Uri.encodeQueryComponent(query.trim())}';
     final response = await _client.get(path);
     return _parseProducts(response);
   }
