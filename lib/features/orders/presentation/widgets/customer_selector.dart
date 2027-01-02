@@ -226,7 +226,8 @@ class _CustomerSelectorState extends State<CustomerSelector> {
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.search,
-                  onFieldSubmitted: (_) => _search(),
+                  onEditingComplete: _search,
+                  //onFieldSubmitted: (_) => _search(),
                   onChanged: (_) {
                     if (_error != null) setState(() => _error = null);
                   },
@@ -317,7 +318,8 @@ class _CustomerSelectorState extends State<CustomerSelector> {
                   TextField(
                     controller: _nameController,
                     textInputAction: TextInputAction.done,
-                    onFieldSubmitted: (_) => _register(),
+                    onEditingComplete: _register,
+                    //onFieldSubmitted: (_) => _register(),
                     decoration: InputDecoration(
                       labelText: 'Nombre completo',
                       hintText: 'Ej. María López',

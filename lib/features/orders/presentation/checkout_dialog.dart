@@ -299,7 +299,7 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
                         color: Colors.transparent,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
-                          onPressed: _submitting ? null : _confirm,
+                          onTap: _submitting ? null : _confirm,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 20),
                             child: Row(
