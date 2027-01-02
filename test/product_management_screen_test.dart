@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,14 +62,6 @@ class _FakeBackend {
     return (statusCode: 404, body: '{}');
   }
 
-  Future<({int statusCode, String body})> multipart(
-    String method,
-    Uri url,
-    Map<String, String> headers,
-    Uint8List body,
-  ) async {
-    return (statusCode: 200, body: '{}');
-  }
 }
 
 ({
@@ -81,7 +72,6 @@ class _FakeBackend {
     baseUrl: 'http://127.0.0.1:8000/api',
     tokenProvider: () => 'token-de-prueba',
     transport: backend.json,
-    multipartTransport: backend.multipart,
   );
   return (
     catalog: CatalogApiService(client: client),

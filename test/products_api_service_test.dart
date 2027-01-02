@@ -15,16 +15,8 @@ typedef _JsonCall = ({
   String? body,
 });
 
-typedef _MultipartCall = ({
-  String method,
-  Uri url,
-  Map<String, String> headers,
-  Uint8List body,
-});
-
 class _FakeBackend {
   final List<_JsonCall> jsonCalls = [];
-  final List<_MultipartCall> multipartCalls = [];
 
   int createStatus = 201;
   String createBody = '';
@@ -46,6 +38,9 @@ class _FakeBackend {
     if (method == 'POST' && url.path.endsWith('/products')) {
       return (statusCode: createStatus, body: createBody);
     }
+    if (method == 'POST' && url.path.endsWith('/photo')) {
+      return (statusCode: photoStatus, body: photoBody);
+    }
     if (url.path.contains('/products/')) {
       if (failFirstUpdateWith405 && jsonCalls.length == 1) {
         return (statusCode: 405, body: '{"detail":"Método no permitido"}');
@@ -53,18 +48,6 @@ class _FakeBackend {
       return (statusCode: updateStatus, body: _productJson(url));
     }
     return (statusCode: 404, body: '{}');
-  }
-
-  Future<({int statusCode, String body})> multipart(
-    String method,
-    Uri url,
-    Map<String, String> headers,
-    Uint8List body,
-  ) async {
-    multipartCalls.add(
-      (method: method, url: url, headers: headers, body: body),
-    );
-    return (statusCode: photoStatus, body: photoBody);
   }
 
   String _productJson(Uri url) {
@@ -86,7 +69,6 @@ ProductsApiService _service(_FakeBackend backend) {
       baseUrl: 'http://127.0.0.1:8000/api',
       tokenProvider: () => 'token-de-prueba',
       transport: backend.json,
-      multipartTransport: backend.multipart,
     ),
   );
 }
@@ -97,18 +79,6 @@ const _input = ProductInput(
   categoryId: '3',
   stock: 24,
 );
-
-bool _containsBytes(List<int> haystack, List<int> needle) {
-  if (needle.isEmpty || needle.length > haystack.length) return false;
-  outer:
-  for (var i = 0; i + needle.length <= haystack.length; i++) {
-    for (var j = 0; j < needle.length; j++) {
-      if (haystack[i + j] != needle[j]) continue outer;
-    }
-    return true;
-  }
-  return false;
-}
 
 void main() {
   group('ProductsApiService', () {
@@ -197,8 +167,8 @@ void main() {
       );
     });
 
-    test('uploadProductPhoto manda el WebP como multipart a /photo',
-        () async {
+    test('uploadProductPhoto manda el WebP en base64 como único '
+        'parámetro photo a /photo', () async {
       final backend = _FakeBackend()
         ..photoBody = jsonEncode({
           'id': 7,
@@ -220,20 +190,21 @@ void main() {
       );
 
       expect(product?.imageUrl, '/uploads/coca.webp');
-      final call = backend.multipartCalls.single;
+      final call = backend.jsonCalls.single;
       expect(call.method, 'POST');
       expect(call.url.path, '/api/products/7/photo');
       expect(call.headers['Authorization'], 'Bearer token-de-prueba');
-      expect(
-        call.headers['Content-Type'],
-        startsWith('multipart/form-data; boundary='),
-      );
+      expect(call.headers['Content-Type'], 'application/json');
 
-      final text = utf8.decode(call.body, allowMalformed: true);
-      expect(text, contains('name="photo"'));
-      expect(text, contains('filename="coca-cola.webp"'));
-      expect(text, contains('Content-Type: image/webp'));
-      expect(_containsBytes(call.body, image.bytes), isTrue);
+      // Solo el parámetro photo, con el WebP en base64 (sin
+      // prefijo data:, sin nombre de archivo ni otros datos).
+      final sent = jsonDecode(call.body!) as Map<String, dynamic>;
+      expect(sent.keys, ['photo']);
+      expect(sent['photo'], base64Encode(image.bytes));
+      expect(
+        base64Decode(sent['photo'] as String),
+        image.bytes,
+      );
     });
 
     test('uploadProductPhoto acepta respuesta vacía (regresa null)',
@@ -254,7 +225,7 @@ void main() {
       );
 
       expect(product, isNull);
-      expect(backend.multipartCalls, hasLength(1));
+      expect(backend.jsonCalls.single.url.path, '/api/products/7/photo');
     });
 
     test('uploadProductPhoto traduce errores de la API', () async {
@@ -280,32 +251,6 @@ void main() {
           ),
         ),
       );
-    });
-  });
-
-  group('ApiClient.buildMultipartBody', () {
-    test('arma cabeceras del campo, el contenido y el cierre', () {
-      final body = ApiClient.buildMultipartBody(
-        boundary: 'XYZ',
-        field: 'photo',
-        filename: 'foto.webp',
-        bytes: Uint8List.fromList([0, 159, 146, 150]),
-        contentType: 'image/webp',
-      );
-
-      final text = utf8.decode(body, allowMalformed: true);
-      expect(
-        text,
-        startsWith(
-          '--XYZ\r\n'
-          'Content-Disposition: form-data; name="photo"; '
-          'filename="foto.webp"\r\n'
-          'Content-Type: image/webp\r\n'
-          '\r\n',
-        ),
-      );
-      expect(text, endsWith('\r\n--XYZ--\r\n'));
-      expect(_containsBytes(body, [0, 159, 146, 150]), isTrue);
     });
   });
 }

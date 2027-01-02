@@ -197,9 +197,10 @@ la administración del catálogo:
   lado mayor y se codifica como WebP con pérdida (calidad 80),
   verificando la firma `RIFF…WEBP`. La vista previa del formulario
   ya muestra ese WebP con sus dimensiones y tamaño. Al guardar (el
-  producto ya tiene id) se sube con
-  `POST /products/{id}/photo` como `multipart/form-data` en el
-  campo `photo` con `Content-Type: image/webp`. Si la foto falla,
+  producto ya tiene id) el WebP se convierte a base64 y se envía
+  con `POST /products/{id}/photo` como **único parámetro** `photo`
+  del cuerpo JSON (`{"photo": "<base64>"}`), sin nombre de archivo
+  ni otros datos. Si la foto falla,
   el producto **no se pierde**: el producto queda guardado y al
   volver a la lista se avisa del error para reintentar la subida al
   modificarlo.

@@ -36,9 +36,11 @@ class _SyncConverter extends WebpImageConverter {
 
 class _FakeBackend {
   final List<({String method, Uri url, String? body})> jsonCalls = [];
-  final List<({Uri url, Map<String, String> headers, Uint8List body})>
-  multipartCalls = [];
   bool failPhoto = false;
+
+  /// Llamadas a `POST /products/{id}/photo` (la foto en base64).
+  List<({String method, Uri url, String? body})> get photoCalls =>
+      jsonCalls.where((call) => call.url.path.endsWith('/photo')).toList();
 
   Future<({int statusCode, String body})> json(
     String method,
@@ -47,6 +49,18 @@ class _FakeBackend {
     String? body,
   ) async {
     jsonCalls.add((method: method, url: url, body: body));
+    if (method == 'POST' && url.path.endsWith('/photo')) {
+      if (failPhoto) {
+        return (
+          statusCode: 500,
+          body: jsonEncode({'detail': 'Disco lleno en el servidor'}),
+        );
+      }
+      return (
+        statusCode: 200,
+        body: jsonEncode({'id': 42, 'image_url': '/uploads/foto.webp'}),
+      );
+    }
     if (method == 'POST') {
       return (
         statusCode: 201,
@@ -66,25 +80,6 @@ class _FakeBackend {
         'is_by_piece': 0,
         'unit': 'kg',
       }),
-    );
-  }
-
-  Future<({int statusCode, String body})> multipart(
-    String method,
-    Uri url,
-    Map<String, String> headers,
-    Uint8List body,
-  ) async {
-    multipartCalls.add((url: url, headers: headers, body: body));
-    if (failPhoto) {
-      return (
-        statusCode: 500,
-        body: jsonEncode({'detail': 'Disco lleno en el servidor'}),
-      );
-    }
-    return (
-      statusCode: 200,
-      body: jsonEncode({'id': 42, 'image_url': '/uploads/foto.webp'}),
     );
   }
 }
@@ -114,7 +109,6 @@ class _FormHostState extends State<_FormHost> {
       baseUrl: 'http://127.0.0.1:8000/api',
       tokenProvider: () => 'token-de-prueba',
       transport: widget.backend.json,
-      multipartTransport: widget.backend.multipart,
     ),
   );
 
@@ -220,30 +214,32 @@ void main() {
       await _pumpUntil(tester, find.textContaining('Foto lista en WebP'));
       expect(find.textContaining('foto.webp'), findsNothing);
       // ...pero todavía no se sube: falta el id del producto.
-      expect(backend.multipartCalls, isEmpty);
+      expect(backend.photoCalls, isEmpty);
 
       await tester.tap(find.text('Guardar producto'));
       await _pumpUntil(tester, find.textContaining('resultado:42:nuevo:-'));
 
-      expect(backend.jsonCalls, hasLength(1));
-      expect(backend.jsonCalls.single.method, 'POST');
-      expect(backend.jsonCalls.single.url.path, '/api/products');
-      final sent = jsonDecode(backend.jsonCalls.single.body!);
+      // Dos llamadas JSON: el alta y la subida de la foto.
+      expect(backend.jsonCalls, hasLength(2));
+      final createCall = backend.jsonCalls.first;
+      expect(createCall.method, 'POST');
+      expect(createCall.url.path, '/api/products');
+      final sent = jsonDecode(createCall.body!);
       expect(sent['name'], 'Coca-Cola 600 ml');
       expect(sent['price'], 15.5);
       expect(sent['stock'], 24);
       expect(sent['is_by_piece'], 1);
 
-      // La foto subió a /products/42/photo como WebP multipart.
-      expect(backend.multipartCalls, hasLength(1));
-      final upload = backend.multipartCalls.single;
+      // La foto subió a /products/42/photo en base64, como único
+      // parámetro photo, y decodificada vuelve a ser un WebP.
+      expect(backend.photoCalls, hasLength(1));
+      final upload = backend.photoCalls.single;
+      expect(upload.method, 'POST');
       expect(upload.url.path, '/api/products/42/photo');
-      final text = utf8.decode(upload.body, allowMalformed: true);
-      expect(text, contains('name="photo"'));
-      expect(text, contains('filename="foto.webp"'));
-      expect(text, contains('Content-Type: image/webp'));
-      expect(text, contains('RIFF'));
-      expect(text, contains('WEBP'));
+      final photoBody = jsonDecode(upload.body!) as Map<String, dynamic>;
+      expect(photoBody.keys, ['photo']);
+      final decodedPhoto = base64Decode(photoBody['photo'] as String);
+      expect(WebpImageConverter.isWebp(decodedPhoto), isTrue);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -300,7 +296,7 @@ void main() {
       expect(sent['is_by_piece'], 0);
       expect(sent['unit'], 'kg');
       // Sin foto nueva no hay subida.
-      expect(backend.multipartCalls, isEmpty);
+      expect(backend.photoCalls, isEmpty);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -343,8 +339,9 @@ void main() {
 
       // El alta se hizo y el resultado trae el error de la foto
       // para que la lista avise sin perder el producto.
-      expect(backend.jsonCalls.single.method, 'POST');
-      expect(backend.multipartCalls, hasLength(1));
+      expect(backend.jsonCalls.first.method, 'POST');
+      expect(backend.jsonCalls.first.url.path, '/api/products');
+      expect(backend.photoCalls, hasLength(1));
       expect(find.textContaining('resultado:42:nuevo:'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
