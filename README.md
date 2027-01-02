@@ -171,6 +171,44 @@ recibo del punto de venta se consulta el historial de ventas:
   (PDF 1.4, Helvetica con WinAnsiEncoding para acentos), sin paquetes
   ni conexión a internet, coherente con el espíritu autosustentable.
 
+## Administrar productos (solo administrador)
+
+Desde el menú principal, la tarjeta **Productos** (visible solo si
+el rol del usuario contiene `admin`, p. ej. *Administrador*) abre
+la administración del catálogo:
+
+- **Listado:** se carga con `GET /categories` y `GET /products`
+  (filtro por categoría con `?category=` y búsqueda con debounce de
+  2 segundos `?query=`, igual que el punto de venta). Cada renglón
+  muestra foto, nombre, categoría, código de barras, tipo de venta,
+  stock y precio. Tocar un renglón abre su modificación.
+- **Nuevo / modificar:** el formulario captura nombre, categoría,
+  código de barras, tipo de venta (**por pieza** o **a granel** por
+  peso/volumen, con su unidad), precio y stock. Al guardar hace
+  `POST /products` (alta) o `PUT /products/{id}` (edición; si la API
+  responde `405` se reintenta con `PATCH`). Los productos a granel
+  envían `is_by_piece: 0` y `unit` (`g`/`kg`/`ml`/`L`, la unidad de
+  su precio), y el `category_id` viaja como número si es numérico.
+- **Foto del producto:** se elige con el diálogo nativo de Windows
+  y **antes de subirla se convierte a WebP** en Dart puro con el
+  paquete `image` (en un isolate, para no congelar la pantalla):
+  se decodifica el archivo original (JPG/PNG/BMP/GIF/WebP), se
+  endereza la orientación EXIF, se reduce a máx. 1200 px por el
+  lado mayor y se codifica como WebP con pérdida (calidad 80),
+  verificando la firma `RIFF…WEBP`. La vista previa del formulario
+  ya muestra ese WebP con sus dimensiones y tamaño. Al guardar (el
+  producto ya tiene id) se sube con
+  `POST /products/{id}/photo` como `multipart/form-data` en el
+  campo `photo` con `Content-Type: image/webp`. Si la foto falla,
+  el producto **no se pierde**: el producto queda guardado y al
+  volver a la lista se avisa del error para reintentar la subida al
+  modificarlo.
+- Tras una subida exitosa se recarga el listado con un parámetro
+  `?v=<n>` en la URL de la foto para no ver la imagen cacheada.
+
+Las dependencias nuevas (`file_picker` para el selector nativo e
+`image` para la conversión) se descargan con `flutter pub get`.
+
 ## Requisitos
 
 - Windows 10/11
@@ -217,6 +255,10 @@ lib/
       domain/                   # Clientes, beneficios, órdenes y filtros
       data/                     # /customers, /orders y exportación PDF
       presentation/             # Cobro, comprobante, historial y detalle
+    products/
+      domain/                   # Captura del producto (JSON y parseo)
+      data/                     # POST/PUT /products, foto WebP y selector
+      presentation/             # Administración, alta/edición y miniaturas
 scripts/api_request.dart        # Script de pruebas contra la API (API_URL)
 assets/images/                  # Logo oficial + fotos del carrusel
 ```
