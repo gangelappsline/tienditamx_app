@@ -601,13 +601,20 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
       );
     }
 
-    return ListView.separated(
+    // Grid de tarjetas: fotos y stock se ven a golpe de vista y es
+    // más fácil ubicar el producto a modificar que en un listado.
+    return GridView.builder(
       padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 240,
+        mainAxisSpacing: 14,
+        crossAxisSpacing: 14,
+        childAspectRatio: 0.72,
+      ),
       itemCount: _products.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final product = _products[index];
-        return _ProductRow(
+        return _ProductCard(
           product: product,
           categoryName: _categoryNameFor(product),
           imageBaseUrl: _catalogService.baseUrl,
@@ -679,11 +686,12 @@ class _CategoryChip extends StatelessWidget {
   }
 }
 
-/// Renglón de un producto en el listado de administración: foto,
-/// nombre, categoría/código, tipo de venta, stock y precio. Tocar
-/// el renglón (o el botón de lápiz) abre la modificación.
-class _ProductRow extends StatelessWidget {
-  const _ProductRow({
+/// Tarjeta de un producto en el grid de administración: foto
+/// grande con distintivo de existencias, nombre, categoría y
+/// presentación, y al pie el tipo de venta con el precio. Tocar la
+/// tarjeta (o el botón de lápiz) abre la modificación.
+class _ProductCard extends StatelessWidget {
+  const _ProductCard({
     required this.product,
     required this.categoryName,
     required this.imageBaseUrl,
@@ -714,14 +722,20 @@ class _ProductRow extends StatelessWidget {
     return formatMoney(product.price);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final subtitleParts = <String>[
+  /// Categoría · presentación · código de barras (lo que exista).
+  String get _subtitleText {
+    final parts = <String>[
       if (categoryName != null) categoryName!,
+      if (product.presentation != null && product.presentation!.isNotEmpty)
+        product.presentation!,
       if (product.barcode != null && product.barcode!.isNotEmpty)
         'Código: ${product.barcode}',
     ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 
+  @override
+  Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
@@ -733,17 +747,12 @@ class _ProductRow extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: BrandColors.outline),
           ),
-          padding: const EdgeInsets.all(14),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ProductThumbnail(
-                imageUrl: product.imageUrl,
-                baseUrl: imageBaseUrl,
-                size: 60,
-                cacheBuster: cacheBuster,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
+              Expanded(child: _buildImageArea()),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -752,91 +761,137 @@ class _ProductRow extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF111A33),
                         height: 1.2,
                       ),
                     ),
-                    if (subtitleParts.isNotEmpty) ...[
-                      const SizedBox(height: 3),
+                    if (_subtitleText != null) ...[
+                      const SizedBox(height: 4),
                       Text(
-                        subtitleParts.join(' · '),
+                        _subtitleText!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 11.5,
                           color: BrandColors.textSecondary,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 7),
-                    Wrap(
-                      spacing: 14,
-                      runSpacing: 4,
+                    const SizedBox(height: 10),
+                    const Divider(height: 1, color: BrandColors.outline),
+                    const SizedBox(height: 10),
+                    Row(
                       children: [
-                        _StockLabel(stock: product.stock),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              product.isMeasured
-                                  ? Icons.scale_outlined
-                                  : Icons.inventory_outlined,
-                              size: 14,
+                        Icon(
+                          product.isMeasured
+                              ? Icons.scale_outlined
+                              : Icons.inventory_outlined,
+                          size: 13,
+                          color: BrandColors.textSecondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            _typeLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                               color: BrandColors.textSecondary,
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              _typeLabel,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: BrandColors.textSecondary,
-                              ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            _priceLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: BrandColors.navy,
                             ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 14),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    _priceLabel,
-                    maxLines: 1,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: BrandColors.navy,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Material(
-                    color: BrandColors.pink,
-                    shape: const CircleBorder(),
-                    child: IconButton(
-                      tooltip: 'Modificar producto',
-                      icon: const Icon(
-                        Icons.edit_outlined,
-                        color: Colors.white,
-                        size: 19,
-                      ),
-                      padding: const EdgeInsets.all(8),
-                      constraints: const BoxConstraints(),
-                      onPressed: onTap,
-                    ),
-                  ),
-                ],
-              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildImageArea() {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Center(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final side = constraints.biggest.shortestSide;
+              final thumb =
+                  (side * 0.66).clamp(84.0, 150.0).toDouble();
+              return ProductThumbnail(
+                imageUrl: product.imageUrl,
+                baseUrl: imageBaseUrl,
+                size: thumb,
+                cacheBuster: cacheBuster,
+              );
+            },
+          ),
+        ),
+        Positioned(
+          top: 6,
+          right: 6,
+          child: Material(
+            color: Colors.white,
+            shape: const CircleBorder(),
+            child: IconButton(
+              tooltip: 'Modificar producto',
+              icon: const Icon(
+                Icons.edit_outlined,
+                color: BrandColors.pink,
+                size: 17,
+              ),
+              padding: const EdgeInsets.all(6),
+              constraints: const BoxConstraints(),
+              onPressed: onTap,
+            ),
+          ),
+        ),
+        Positioned(
+          left: 10,
+          bottom: 10,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _buildStockBadge(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Distintivo de existencias sobre la foto: se distingue de un
+  /// vistazo si el producto está agotado.
+  Widget _buildStockBadge() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: BrandColors.outline),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        child: _StockLabel(stock: product.stock),
       ),
     );
   }

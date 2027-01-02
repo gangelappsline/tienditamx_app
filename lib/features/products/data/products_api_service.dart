@@ -137,6 +137,7 @@ class ProductsApiService {
       'product_id',
       'name',
       'nombre',
+      'photo',
       'image_url',
       'photo_url',
     ];

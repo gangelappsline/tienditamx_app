@@ -38,6 +38,7 @@ class PosProduct {
     this.categoryId,
     this.stock,
     this.imageUrl,
+    this.presentation,
     this.barcode,
     this.isByPiece = true,
     this.measureFamily,
@@ -76,8 +77,13 @@ class PosProduct {
   /// Existencias conocidas (null si la API no las reporta).
   final int? stock;
 
-  /// Tal como viene en la JSON: absoluta (http…) o relativa (/uploads/…).
+  /// Tal como viene en la JSON: absoluta (`http…/storage/products/…`)
+  /// o relativa (`/uploads/…`).
   final String? imageUrl;
+
+  /// Presentación del producto según la API (`600 ml`, `2 L`,
+  /// `por kg`…): ayuda a distinguir productos que comparten nombre.
+  final String? presentation;
   final String? barcode;
 
   bool get isOutOfStock => stock != null && stock! <= 0;
@@ -136,11 +142,15 @@ class PosProduct {
       categoryId: categoryId,
       stock: _asInt(json['stock'] ?? json['existencia'] ?? json['inventory']),
       imageUrl: _asString(
-        json['image_url'] ??
+        json['photo'] ??
+            json['image_url'] ??
             json['image'] ??
             json['imagen'] ??
             json['thumbnail'] ??
             json['photo_url'],
+      ),
+      presentation: _asString(
+        json['presentation'] ?? json['presentacion'] ?? json['format'],
       ),
       barcode: _asString(json['barcode'] ?? json['codigo_barras'] ?? json['code']),
     );

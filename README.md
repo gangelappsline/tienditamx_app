@@ -177,11 +177,17 @@ Desde el menú principal, la tarjeta **Productos** (visible solo si
 el rol del usuario contiene `admin`, p. ej. *Administrador*) abre
 la administración del catálogo:
 
-- **Listado:** se carga con `GET /categories` y `GET /products`
+- **Grid de tarjetas:** se carga con `GET /categories` y `GET /products`
   (filtro por categoría con `?category=` y búsqueda con debounce de
-  2 segundos `?query=`, igual que el punto de venta). Cada renglón
-  muestra foto, nombre, categoría, código de barras, tipo de venta,
-  stock y precio. Tocar un renglón abre su modificación.
+  2 segundos `?query=`, igual que el punto de venta). Cada tarjeta
+  muestra en grande la foto del campo `photo` de la API (URL absoluta
+  o relativa a `API_URL`) con un distintivo de existencias
+  (**Stock: N** / **Agotado** / *Sin stock registrado*), y debajo el
+  nombre, la categoría, la presentación (p. ej. `600 ml`) y el código
+  de barras, con el tipo de venta y el precio al pie. El grid
+  reacomoda las columnas según el ancho de la ventana para que sea
+  fácil ubicar el producto buscado. Tocar una tarjeta (o el botón de
+  lápiz) abre su modificación.
 - **Nuevo / modificar:** el formulario captura nombre, categoría,
   código de barras, tipo de venta (**por pieza** o **a granel** por
   peso/volumen, con su unidad), precio y stock. Al guardar hace

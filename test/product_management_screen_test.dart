@@ -39,8 +39,9 @@ class _FakeBackend {
             'price': 15,
             'category_id': 1,
             'stock': 24,
+            'presentation': '600 ml',
             'barcode': '7501234',
-            'image_url': '/uploads/coca.webp',
+            'photo': '/storage/products/1/coca.webp',
           },
           {
             'id': 2,
@@ -116,8 +117,12 @@ void main() {
       expect(find.text('Catálogo del negocio'), findsOneWidget);
       expect(find.text('Nuevo producto'), findsOneWidget);
       expect(find.text('Bebidas'), findsOneWidget);
+      // Grid: la tarjeta muestra el stock como distintivo y la foto
+      // tomada del campo `photo` de la API.
       expect(find.text('Stock: 24'), findsOneWidget);
-      expect(find.text('Código: 7501234'), findsOneWidget);
+      expect(find.textContaining('Código: 7501234'), findsOneWidget);
+      expect(find.textContaining('600 ml'), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
       expect(find.text(r'$15.00'), findsOneWidget);
       // Producto a granel: precio por kg y etiqueta de peso.
       expect(find.text('Por peso'), findsOneWidget);

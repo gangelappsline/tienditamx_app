@@ -281,6 +281,57 @@ void main() {
       expect(product.imageUrl, '/uploads/papas.png');
     });
 
+    test('formato actual de la API: foto en "photo", presentación y stock', () {
+      final product = PosProduct.fromJson(const {
+        'id': 1,
+        'name': 'Refresco de cola',
+        'category_id': 1,
+        'supplier_id': 3,
+        'presentation': '600 ml',
+        'unit': 'botella',
+        'price': '25.00',
+        'is_bulk': false,
+        'is_by_piece': true,
+        'rotation_priority': 'alta',
+        'stock': 0,
+        'photo':
+            'http://127.0.0.1:8000/storage/products/1/4b9a7df1-30de-481b-'
+            '9b8b-4efb41c5b2ae.webp',
+        'category': {'id': 1, 'name': 'Bebidas no alcohólicas'},
+        'supplier': {'id': 3, 'name': 'Coca-Cola FEMSA'},
+      });
+
+      expect(product.id, '1');
+      expect(product.name, 'Refresco de cola');
+      expect(product.price, 25.0);
+      expect(product.stock, 0);
+      expect(product.isByPiece, isTrue);
+      expect(product.isOutOfStock, isTrue);
+      expect(
+        product.imageUrl,
+        'http://127.0.0.1:8000/storage/products/1/4b9a7df1-30de-481b-'
+        '9b8b-4efb41c5b2ae.webp',
+      );
+      expect(product.presentation, '600 ml');
+      expect(product.categoryId, '1');
+    });
+
+    test('producto sin foto ni precio no rompe el parseo', () {
+      final product = PosProduct.fromJson(const {
+        'id': 2,
+        'name': 'Refresco de cola',
+        'presentation': '2 L',
+        'price': null,
+        'photo': null,
+        'stock': 0,
+      });
+
+      expect(product.imageUrl, isNull);
+      expect(product.presentation, '2 L');
+      expect(product.price, 0);
+      expect(product.stock, 0);
+    });
+
     test('is_by_piece 0/false es a granel; 1/true es por pieza', () {
       PosProduct parse(Object? value, {bool include = true}) {
         return PosProduct.fromJson({
