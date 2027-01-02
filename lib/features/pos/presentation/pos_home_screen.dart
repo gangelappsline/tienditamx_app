@@ -9,6 +9,9 @@ import '../../auth/domain/auth_service.dart';
 import '../../auth/presentation/login_screen.dart';
 import '../../orders/data/orders_api_service.dart';
 import '../../orders/presentation/orders_screen.dart';
+import '../../products/data/products_api_service.dart';
+import '../../products/presentation/product_management_screen.dart';
+import '../data/catalog_api_service.dart';
 import 'pos_screen.dart';
 
 /// Pantalla inicial del punto de venta tras iniciar sesión.
@@ -17,12 +20,23 @@ import 'pos_screen.dart';
 /// ventas, inventario, reportes y configuración. Muestra el acceso
 /// a cada módulo y permite cerrar sesión.
 class PosHomeScreen extends StatelessWidget {
-  const PosHomeScreen({super.key, required this.user, this.ordersService});
+  const PosHomeScreen({
+    super.key,
+    required this.user,
+    this.ordersService,
+    this.catalogService,
+    this.productsService,
+  });
 
   final AuthUser user;
 
   /// Servicio de órdenes inyectable (pruebas).
   final OrdersApiService? ordersService;
+
+  /// Servicios del catálogo y de productos inyectables (pruebas);
+  /// se usan en la administración de productos del administrador.
+  final CatalogApiService? catalogService;
+  final ProductsApiService? productsService;
 
   OrdersApiService _resolveOrdersService() =>
       ordersService ??
@@ -43,6 +57,25 @@ class PosHomeScreen extends StatelessWidget {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => OrdersScreen(ordersService: _resolveOrdersService()),
+      ),
+    );
+  }
+
+  /// Administración de productos: solo se muestra al administrador.
+  /// Catálogo y productos comparten un solo cliente de API.
+  void _openProducts(BuildContext context) {
+    final client = ApiClient(
+      baseUrl: ApiConfig.apiUrl,
+      tokenProvider: SessionStorage().readToken,
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProductManagementScreen(
+          catalogService:
+              catalogService ?? CatalogApiService(client: client),
+          productsService:
+              productsService ?? ProductsApiService(client: client),
+        ),
       ),
     );
   }
@@ -79,6 +112,15 @@ class PosHomeScreen extends StatelessWidget {
         color: BrandColors.navyPrimary,
         action: () => _openPos(context),
       ),
+      // Alta y modificación de productos: solo el administrador.
+      if (user.isAdmin)
+        (
+          icon: Icons.inventory_2_outlined,
+          title: 'Productos',
+          subtitle: 'Agrega y modifica productos, precios y fotos',
+          color: BrandColors.pink,
+          action: () => _openProducts(context),
+        ),
       (
         icon: Icons.inventory_2,
         title: 'Inventario',

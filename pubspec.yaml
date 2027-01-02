@@ -14,6 +14,12 @@ dependencies:
   logger: ^2.8.0
   window_manager: ^0.5.0
 
+  # Administración de productos (solo administrador): selector nativo
+  # de archivos para elegir la foto y conversión de la imagen a WebP
+  # en Dart puro antes de subirla a `/products/<id>/photo`.
+  file_picker: ^13.6.3
+  image: ^4.15.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

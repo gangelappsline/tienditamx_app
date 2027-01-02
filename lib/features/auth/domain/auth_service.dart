@@ -21,6 +21,13 @@ class AuthUser {
   /// La pantalla de login lo persiste en el almacenamiento local.
   final String? token;
 
+  /// Verdadero si el usuario puede administrar el negocio (agregar
+  /// y modificar productos, ver órdenes y reportes, etc.). La API
+  /// es quien manda el rol (`role`/`rol`); aquí basta buscar
+  /// "admin" sin importar mayúsculas para aceptar variantes como
+  /// `Administrador`, `admin` o `ADMIN`.
+  bool get isAdmin => role.trim().toLowerCase().contains('admin');
+
   /// Iniciales para el avatar (máximo 2 letras).
   String get initials {
     final parts = name.trim().split(RegExp(r'\s+'));
