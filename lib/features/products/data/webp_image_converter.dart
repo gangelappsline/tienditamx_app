@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -14,9 +15,6 @@ class ConvertedProductImage {
     required this.height,
     required this.sourceSizeBytes,
   });
-
-  /// Tipo de contenido con el que se sube el archivo.
-  static const String contentType = 'image/webp';
 
   /// Bytes del archivo WebP (empiezan con `RIFF....WEBP`).
   final Uint8List bytes;
@@ -37,6 +35,11 @@ class ConvertedProductImage {
 
   /// `1200×900`, para mostrarlo en la vista previa.
   String get dimensionsLabel => '$width×$height';
+
+  /// El WebP en base64 (sin prefijo `data:`), listo para enviarlo
+  /// a la API como único parámetro `photo`:
+  /// `POST /products/{id}/photo` con `{"photo": "<base64>"}`.
+  String get base64 => base64Encode(bytes);
 }
 
 /// Convierte la foto elegida por el administrador a WebP antes de

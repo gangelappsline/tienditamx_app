@@ -38,8 +38,9 @@ class ProductFormResult {
 /// - Al guardar un producto nuevo se hace `POST /products`; al
 ///   modificar, `PUT /products/{id}`. La foto elegida ya viene
 ///   convertida a WebP (ver [WebpImageConverter]) y se sube al
-///   final con `POST /products/{id}/photo`, porque la ruta necesita
-///   el id del producto.
+///   final en base64 como único parámetro `photo` con
+///   `POST /products/{id}/photo`, porque la ruta necesita el id
+///   del producto.
 /// - Si la subida de la foto falla, el producto no se pierde: el
 ///   formulario regresa con [ProductFormResult.photoError] para
 ///   avisar y que se pueda reintentar al modificar el producto.
@@ -298,7 +299,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       String? photoError;
       final pendingImage = _pendingImage;
       if (pendingImage != null) {
-        if (mounted) setState(() => _saveStage = 'Subiendo foto en WebP…');
+        if (mounted) {
+          setState(() => _saveStage = 'Subiendo foto en WebP (base64)…');
+        }
         try {
           final withPhoto = await _service.uploadProductPhoto(
             productId: saved.id,
@@ -746,9 +749,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       icon: Icons.photo_outlined,
       children: [
         const Text(
-          'La foto se convierte a WebP antes de subirla a '
-          '/products/{id}/photo, así que el archivo guardado ocupa '
-          'mucho menos que el original.',
+          'La foto se convierte a WebP y se envía en base64 a '
+          '/products/{id}/photo como único parámetro photo, así '
+          'que el archivo guardado ocupa mucho menos que el original.',
           style: TextStyle(fontSize: 13, color: BrandColors.textSecondary),
         ),
         const SizedBox(height: 14),

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -43,7 +44,6 @@ void main() {
       expect(result.height, 80);
       expect(result.fileName, 'foto.webp');
       expect(result.sourceSizeBytes, source.length);
-      expect(ConvertedProductImage.contentType, 'image/webp');
     });
 
     test('convierte un JPG (formato típico de foto) a WebP', () {
@@ -85,6 +85,15 @@ void main() {
         () => converter.convert(Uint8List.fromList([1, 2, 3, 4, 5])),
         throwsA(isA<FormatException>()),
       );
+    });
+
+    test('base64 es el WebP codificado, sin prefijo data:', () {
+      final result = converter.convert(_png(24, 16));
+
+      expect(result.base64, base64Encode(result.bytes));
+      expect(result.base64, isNot(startsWith('data:')));
+      expect(base64Decode(result.base64), result.bytes);
+      expect(WebpImageConverter.isWebp(base64Decode(result.base64)), isTrue);
     });
 
     test('isWebp valida la firma RIFF/WEBP', () {

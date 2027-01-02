@@ -10,9 +10,10 @@ import 'webp_image_converter.dart';
 /// - `POST /products`: registra un producto nuevo.
 /// - `PUT /products/{id}`: modifica un producto existente (si la
 ///   API responde 405 se reintenta con `PATCH`).
-/// - `POST /products/{id}/photo`: sube la foto del producto como
-///   `multipart/form-data` (campo `photo`), ya convertida a WebP
-///   por `WebpImageConverter`.
+/// - `POST /products/{id}/photo`: sube la foto del producto ya
+///   convertida a WebP por `WebpImageConverter` y después a
+///   base64, como único parámetro `photo` del cuerpo JSON:
+///   `{"photo": "<base64>"}`.
 ///
 /// El parseo de las respuestas es tolerante, como en el resto de la
 /// app: el producto puede venir plano o envuelto en
@@ -25,7 +26,8 @@ class ProductsApiService {
   /// URL base de la API (para resolver imágenes relativas).
   String get baseUrl => _client.baseUrl;
 
-  /// Campo del formulario multipart donde viaja la foto.
+  /// Único parámetro que se envía al subir la foto: el WebP en
+  /// base64 (`ConvertedProductImage.base64`).
   static const String photoField = 'photo';
 
   /// Registra un producto nuevo y regresa el producto de la API.
@@ -85,8 +87,10 @@ class ProductsApiService {
     );
   }
 
-  /// Sube la foto ya convertida a WebP a
-  /// `POST /products/{id}/photo`.
+  /// Sube la foto a `POST /products/{id}/photo`: el WebP ya
+  /// convertido se manda en base64 como único parámetro `photo`
+  /// del cuerpo JSON (`{"photo": "<base64>"}`), sin ningún otro
+  /// dato (ni nombre de archivo ni tipo de contenido).
   ///
   /// Regresa el producto actualizado si la API lo devuelve en la
   /// respuesta (para leer ahí la URL de la foto), o null si la
@@ -101,12 +105,9 @@ class ProductsApiService {
       );
     }
 
-    final response = await _client.uploadFile(
+    final response = await _client.post(
       '/products/${_encodeId(productId)}/photo',
-      field: photoField,
-      filename: image.fileName,
-      bytes: image.bytes,
-      contentType: ConvertedProductImage.contentType,
+      body: {photoField: image.base64},
     );
     if (!response.isSuccess) {
       throw mapApiError(response, resource: 'subir la foto del producto');
